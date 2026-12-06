@@ -32,7 +32,7 @@ function whh () {
   local -i 10 TABSIZE=4
 
   local -i 2  find_all=1   mark_alias_r=1  do_posix_for_if=1 cmd_only=0
-  local -i 2 do_colour=1 do_double_dash=1 resolve_cmd_case=1
+  local -i 2 do_colour=1 do_double_dash=1 resolve_cmd_case=1 do_decorations=1
 
   # find_all         `-a | --all`
   # ‾‾‾‾‾‾‾‾
@@ -58,6 +58,10 @@ function whh () {
   # do_double_dash   `-d | --double-dash`
   # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾
   #   should `--` be used before function/alias names that start with a dash?
+  #
+  # do_decorations   `-x | --do-decorations`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+  #   should dividing lines be drawn between entries / types ?
   #
   # do_posix_for_if  `-p | --posix-loops`
   # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
@@ -111,6 +115,9 @@ function whh () {
         ( -d | --double-dash     )   do_double_dash=1 ;;
         ( +d | --no-double-dash  )   do_double_dash=0 ;;
 
+        ( -x | --decorations     )   do_decorations=1 ;;
+        ( +x | --no-decorations  )   do_decorations=0 ;;
+
         ( -p | --posix-loops     )  do_posix_for_if=1 ;;
         ( +p | --short-loops     )  do_posix_for_if=0 ;;
 
@@ -125,8 +132,8 @@ function whh () {
 
             case "$u_colour" {
               ( auto   ) ;;
-              ( always ) do_colour=1 ;;
-              ( never  ) do_colour=0 ;;
+              ( always ) do_colour=1 colour_arg=always ;;
+              ( never  ) do_colour=0 colour_arg=never  ;;
               ( *      ) {
                 wh::error colour
                 return 1
@@ -134,6 +141,7 @@ function whh () {
             }
 
           } else {
+            #r)FIXME
             if [[ $optarg == (always|auto|never) ]] {
               u_colour=$optarg
               shift
@@ -173,16 +181,18 @@ function whh () {
 
   # —— base colour definitions ————————————————————— #
 
-  local RESET DIM NODIM UDL NOUDL \
-    GRY DGY LGY LRD RED ORA YEL GRN LCY CYN BLU LBL PUR MAG LMA
+  local RESET BLD NOBLD DIM NODIM UDL NOUDL \
+    GRY MGY LGY DGY LRD RED ORA YEL GRN LCY CYN BLU LBL PUR MAG LMA
 
   if (( do_colour )) {
     RESET=$'\e[m'
 
+    BLD=$'\e[1m' NOBLD=$'\e[22m'
     DIM=$'\e[2m' NODIM=$'\e[22m'
     UDL=$'\e[4m' NOUDL=$'\e[24m'
 
-    GRY=$'\e[2;97m' LGY=$'\e[38;5;103m' DGY=$'\e[38;5;240m'
+    # note: `$LGY` (103) is a blueish-purple grey, and `$GRY` is slightly blue
+    GRY=$'\e[2;97m' LGY=$'\e[38;5;103m' MGY=$'\e[38;5;244m' DGY=$'\e[38;5;240m'
 
     RED=$'\e[31m' LRD=$'\e[91m'
     ORA=$'\e[38;5;216m'
@@ -196,9 +206,9 @@ function whh () {
 
   # —— colour & graphical definitions —————————————— #
 
-  local -r RESWORD_CLR="$LMA" OPTIONS_CLR="$PUR"
-  local -r BUILTIN_CLR="$LRD" COMMAND_CLR="$LBL"
-  local -r COMMENT_CLR="$LGY" COMHASH_CLR="$DGY"
+  local -r RESWORD_CLR="$LMA" OPTIONS_CLR="$PUR" BUILTIN_CLR="$LRD"
+  local -r COMMAND_CLR="$LBL" COMMENT_CLR="$LGY" COMHASH_CLR="$DGY"
+  local -r DIVIDER_CLR="$MGY" SEMIDIV_CLR="$DGY" HEADERS_CLR="$LRD$BLD"
 
   local -r COMMENT="$COMHASH_CLR#$COMMENT_CLR"
 
@@ -211,9 +221,8 @@ function whh () {
   local -r  SYMLINK_ARROW=" $GRY-->$RESET "
   local -r REALPATH_ARROW=" $MAG==>$RESET "
 
-  local -r     LINE="$DIM${(r:COLUMNS  ::─:)}$RESET"
-  local -r HALFLINE="$DIM${(r:COLUMNS/2::─:)}$RESET"
-  local -r QUARLINE="$DIM${(r:COLUMNS/4::─:)}$RESET"
+  local -ri 10 TITLE_PAD=3
+  local -r DIVI_CHR='─' SEMI_CHR='─' # or ═
 
   local -r NL=$'\n' HT=$'\t' SP=\  SQ=\' DQ=\" EQ=\=
 
@@ -262,12 +271,24 @@ function whh () {
   local -ra inputs=( "$@" )
   if ! (( $#inputs )) wh::error no-input && return 1
 
+  local -i 10 divider_len semidiv_len
+
+  (( $#inputs > 1
+    ? ( divider_len = COLUMNS    , semidiv_len = COLUMNS / 2 )
+    : ( divider_len = COLUMNS / 2, semidiv_len = COLUMNS / 4 )
+  ))
+
   local input= output=
+  local -i 10 input_idx=0
   for input in "${(@)inputs}"; wh::process_input
 
   # —— output & return ————————————————————————————————————————————————— #
 
-  if [[ -n "$output" ]] echo -E - "$output"
+  if (( do_decorations )) {
+    output+="$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
+  }
+
+  if [[ -n "$output" ]] echo -E - "${output%$NL}"
 
   return 0
 
@@ -279,6 +300,8 @@ function whh () {
 
 function wh::process_input () { # <- wh
 
+  (( input_idx++ ))
+
   # —— find applicable types ——————————————————————— #
 
   local -a types=() output_lines=()
@@ -286,18 +309,38 @@ function wh::process_input () { # <- wh
 
   if ! (( $#types )) wh::error not-found && return  # move on to next input
 
-  # ———————————————————————————————————————————————— #
+  # —— add header / divider ———————————————————————— #
 
-  output_lines+="$HALFLINE"  # add an initial dividing line
+  # add an initial header / dividing line
+  if (( do_decorations )) {
+    if (( $#inputs == 1 )) {
+      output_lines+="$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
+
+    } else {
+      local -ri 10 title_adj=COLUMNS-TITLE_PAD-2
+
+      local title="$input"  # if `$input` is too long, abbreviate its name
+      if (( $#input >= title_adj )) title="${(r: title_adj - 4 ) :)input} ..."
+
+      local header=  # add a newline before all but the first input
+      if (( input_idx != 1 )) header+=$NL
+
+      header+="$DIVIDER_CLR${(pr: TITLE_PAD ::$DIVI_CHR:)}$HEADERS_CLR $title "
+      header+="$NOBLD$DIVIDER_CLR${(pr: title_adj - $#title ::$DIVI_CHR:)}"
+
+      output_lines+="$header$RESET"
+    }
+  }
 
   # —— determine type categories ——————————————————— #
 
+  local -i 10 type_idx=0
   local -i 2 is_disabled=0
   local type type_func disabled_msg
 
   for type in "${(@)types}"; {
-    is_disabled=0 disabled_msg=
-    type_func="$type"
+    (( type_idx++, is_disabled = 0 ))
+    disabled_msg= type_func="$type"
 
     if [[ $type == dis_* ]] {
       is_disabled=1 disabled_msg="$DISABLED_MSG"  # mark the input as disabled
@@ -318,12 +361,16 @@ function wh::process_input () { # <- wh
     # —— send input for processing —————— #
 
     "$type_func"  # run the function associated with this type
-    output_lines+="$HALFLINE"  # add a dividing line
+
+    # add a dividing line after the visualisation function's been run
+    if (( do_decorations && type_idx != $#types )) {
+      output_lines+="$SEMIDIV_CLR${(pr:semidiv_len::$SEMI_CHR:)}$RESET"
+    }
   }
 
   # —— output & return ————————————————————————————— #
 
-  output+="${(F)output_lines}"
+  output+="${(F)output_lines}$NL"
 }
 
 # —— process_input::find_types () ——————————————————————————————————————————— #
@@ -691,7 +738,9 @@ function wh::commands () { # <- wh::process_input <- wh
     output_lines+="$line"
 
     # if we're not on the last path, add a dividing line
-    if [[ $cmd_path != $match_arr[-1] ]] output_lines+=$HALFLINE
+    if [[ $do_decorations -ne 0 && $cmd_path != $match_arr[-1] ]] {
+      output_lines+="$SEMIDIV_CLR${(pr:semidiv_len::$SEMI_CHR:)}$RESET"
+    }
 
     # ———————————————————————————————————————————————— #
   }
@@ -760,4 +809,4 @@ function wh::error () { # <- ... <- wh
 # ——————————————————————————————————————————————————————————————————————————— #
 
 # spell:ignoreRegexp /[gs]aliases\b/g
-# spell:ignore nodim disb mult noudl
+# spell:ignore nodim disb mult noudl nobld
