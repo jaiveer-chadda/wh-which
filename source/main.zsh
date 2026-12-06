@@ -34,6 +34,39 @@ function whh () {
   local -i 2  find_all=1   mark_alias_r=1  do_posix_for_if=1 cmd_only=0
   local -i 2 do_colour=1 do_double_dash=1 resolve_cmd_case=1
 
+  # find_all         `-a | --all`
+  # ‾‾‾‾‾‾‾‾
+  #   return after finding the first match - i.e. the interpretation of the
+  #     command that'll be used if you were to type it into the prompt
+  #
+  # cmd_only         `-c | --cmd-only`
+  # ‾‾‾‾‾‾‾‾
+  #   only look through `$PATH` - don't check anything else
+  #
+  # do_colour        `   | --colour`
+  # ‾‾‾‾‾‾‾‾‾
+  #   override the default colour settings
+  #
+  # u_tabsize        `-t | --tabs`
+  # ‾‾‾‾‾‾‾‾‾
+  #   how many spaces tabs found in function bodies should be expanded to
+  #
+  # mark_alias_r     `-r | --alias-r`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾
+  #   should non-global/suffix aliases be marked as `alias -r name=...`?
+  #
+  # do_double_dash   `-d | --double-dash`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+  #   should `--` be used before function/alias names that start with a dash?
+  #
+  # do_posix_for_if  `-p | --posix-loops`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+  #   should if statements be ` if then else fi` or ` if { } else { }`?
+  #
+  # resolve_cmd_case `-C | --resolve-case`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+  #   should (e.g.) `eChO` be resolved to `echo`, as the shell does?
+
   local u_tabsize u_colour='auto' colour_arg='always'
 
   if [[ ! -t 1 || -z NO_COLOR ]] do_colour=0 colour_arg='never'
