@@ -263,7 +263,7 @@ function whh::alias() {
   local -i 2 in_secondary_mode=0
 
   # if the alias is just aliasing another command,
-  #  then show that command's `wh` entry instead
+  #  then show that command's `whh` entry instead
   # also check that we're not in internal mode, so we don't end up recursing
   if ! (( internal_mode )) \
     && [[ "$body" == ' '#(command[ ]##|)(#b)([-_+.:0-9a-zA-Z]##)(#B)' '# ]] {
@@ -320,7 +320,7 @@ function whh::alias() {
   if ! (( in_secondary_mode )) echo && return
   local -r second_body="${secondary_cmd:-$body}"
 
-  local -ra sub_cmd_lines=( "${(@f)$( wh -x -- "$second_body" )}" )
+  local -ra sub_cmd_lines=( "${(@f)$( whh -x -- "$second_body" )}" )
   local -ra sub_cmd_body=( "${(@)sub_cmd_lines[2,-1]}" )
   local -r  sub_cmd_type="$sub_cmd_lines[1]:"
 
@@ -402,7 +402,7 @@ function whh::__test__() {
     title="${(r:$(( COLUMNS - $#input + 7 ))::─:)input/%/$col }"
     echo -E "$col───$rst $title $rst"
 
-    wh "$@" "$input"
+    whh "$@" "$input"
   }
 }
 

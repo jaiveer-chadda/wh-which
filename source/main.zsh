@@ -283,6 +283,9 @@ function wh () {
     "$ROOT_FUNCNAME" --no-all --no-decorations --colour=$colour_arg
   )
 
+  # allow the entire private use area
+  local -r LESS_UTF='E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p'
+
   # —— ————————————————————————————————————————————————————————————————— #
   # —— parse & process inputs —————————————————————————————————————————— #
 
@@ -296,19 +299,22 @@ function wh () {
     : ( divider_len = COLUMNS / 2, semidiv_len = COLUMNS / 4 )
   ))
 
-  local input= output=
+  local input=
+  local -a output_lines=( )
   local -i 10 input_idx=0
   for input in "${(@)inputs}"; wh::process_input
 
   # —— output & return ————————————————————————————————————————————————— #
 
+  local output="${(F)output_lines}"
+
   if [[ -z $output ]] return 1
 
   if (( do_decorations )) {
-    output+="$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
+    output+="$NL$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
   }
 
-  if [[ -n "$output" ]] echo -E - "${output%$NL}"
+  echo -E - "${output%$NL}" | LESSUTFCHARDEF="$LESS_UTF" "${(@z)PAGER:-less}"
 
   return 0
 
@@ -324,7 +330,7 @@ function wh::process_input () { # <- wh
 
   # —— find applicable types ——————————————————————— #
 
-  local -a types=() output_lines=()
+  local -a types=()
   wh::process_input::find_types
 
   if ! (( $#types )) wh::error not-found && return  # move on to next input
@@ -387,10 +393,6 @@ function wh::process_input () { # <- wh
       output_lines+="$SEMIDIV_CLR${(pr:semidiv_len::$SEMI_CHR:)}$RESET"
     }
   }
-
-  # —— output & return ————————————————————————————— #
-
-  output+="${(F)output_lines}$NL"
 }
 
 # —— process_input::find_types () ——————————————————————————————————————————— #
@@ -650,7 +652,7 @@ function wh::functions () { # <- wh::process_input <- wh
   # add the function's source path as a comment before the body
   output_lines+="$COMMENT ${func_source/#$HOME/~}$RESET"
   # then output the "line" (which isn't actually a single line but ykwim)
-  output_lines+="$line"
+  output_lines+=( "${(@f)line}" )
 
   # ———————————————————————————————————————————————— #
 }
@@ -851,4 +853,4 @@ function wh::error () { # <- ... <- wh
 # ——————————————————————————————————————————————————————————————————————————— #
 
 # spell:ignoreRegexp /[gs]aliases\b/g
-# spell:ignore nodim disb mult noudl nobld btin bktic precmds
+# spell:ignore nodim disb mult noudl nobld btin bktic precmds lessutfchardef
