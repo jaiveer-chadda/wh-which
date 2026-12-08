@@ -2,7 +2,7 @@
 
 # ── ── Main Method ── ────────────────────────────────────────────────────── #
 
-function wh () {
+function whh () {
   setopt local_options warn_create_global warn_nested_var extended_glob
   local -r error="$0:"
 
@@ -152,7 +152,7 @@ function wh () {
         is_reading_func=1
         def_type+=function
 
-        func_path="$( wh::get_path "$command" )"
+        func_path="$( whh::get_path "$command" )"
         all_definitions+="${func_path:+$func_path$NL}function $line"
       ;;
 
@@ -223,10 +223,10 @@ function wh () {
     }
 
     if (( run_func )) {  # if there's a function for this type, run it
-      wh::"$type"
+      whh::"$type"
 
     } elif (( is_path )) {  # if the type is a path, pretty print it
-      wh::echo_coloured_path "$body"
+      whh::echo_coloured_path "$body"
       echo
 
     } else {  # otherwise just print the body
@@ -245,7 +245,7 @@ function wh () {
 
 # ── ── function() ── ─────────────────────────────────────────────────────── #
 
-function wh::function() {
+function whh::function() {
   # greedily capture everything ( `%%` ),
   #  from the first space until the end of the string ( `%` )
   local -r vis_command="${visualiser%% *}"
@@ -256,7 +256,7 @@ function wh::function() {
 
 # ── ── alias() ── ────────────────────────────────────────────────────────── #
 
-function wh::alias() {
+function whh::alias() {
   local -a match mbegin mend
   local    MATCH MBEGIN MEND
 
@@ -333,13 +333,13 @@ function wh::alias() {
 
 # ── ── builtin() ── ──────────────────────────────────────────────────────── #
 
-function wh::builtin() {
+function whh::builtin() {
   # get the last part of the path of whichever shell they're using
   local -r shl_name="${${SHELL:-$BASH}/\/*\/}"
   local -r cmd_name="${body%%:*}"
 
   echo -nE "$l_blue$cmd_name$reset is a $d_red$shl_name$reset ("
-  wh::echo_coloured_path "${SHELL:-$BASH}"
+  whh::echo_coloured_path "${SHELL:-$BASH}"
   echo ') builtin'
 }
 
@@ -349,7 +349,7 @@ function wh::builtin() {
 
 # ── ── echo_coloured_path() ── ───────────────────────────────────────────── #
 
-function wh::echo_coloured_path() {
+function whh::echo_coloured_path() {
   local -r path_="${1/$HOME/~}"
 
   local -r path_body="${${path_#*\/}%\/*}"
@@ -364,7 +364,7 @@ function wh::echo_coloured_path() {
 
 # ── ── get_path() ── ─────────────────────────────────────────────────────── #
 
-function wh::get_path() {
+function whh::get_path() {
   local -r whence_out="$( whence -va -- "$1" )"
   local abs_path="${${whence_out#*is a *function from }%$NL*}"
 
@@ -391,7 +391,7 @@ function wh::get_path() {
 # ——————————————————————————————————————————————————————————————————————————— #
 # ── ── __test__() ── ─────────────────────────────────────────────────────── #
 
-function wh::__test__() {
+function whh::__test__() {
   local -r col=$'\e[38;5;105m'
   local -r rst=$'\e[m'
 

@@ -14,7 +14,7 @@ zmodload zsh/parameter
 # ——————————————————————————————————————————————————————————————————————————— #
 # ── ─── Main Entry Point ─── ───────────────────────────────────────────────── #
 
-function whh () {
+function wh () {
 
   # —— init & set shell options ———————————————————————————————————————— #
 
@@ -833,7 +833,7 @@ function wh::error () { # <- ... <- wh
   local err=
   case "$1" {
     ( mult-cmd  ) err="multiple commands found: ${(j:,:)path_match}" ;;
-    ( type-err  ) err="unknown type $BKTIC${type/%(e|)s}$BKTIC"      ;;
+    ( type-err  ) err="unknown type $BKTIC${(*)type/%(e|)s}$BKTIC"   ;;
     ( no-input  ) err='must provide an input'                        ;;
     ( not-found ) err="$BKTIC$input$BKTIC not found"                 ;;
     ( option    ) err="unknown option $BKTIC$opt$BKTIC"              ;;
