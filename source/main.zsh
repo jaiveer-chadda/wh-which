@@ -29,9 +29,10 @@ function whh () {
 
   # —— user options ———————————————————————————————————————————————————— #
 
+  local u_tabsize= u_colour='auto' colour_arg='always'
   local -i 10 TABSIZE=4
 
-  local -i 2  find_all=1   mark_alias_r=1  do_posix_for_if=1 cmd_only=0
+  local -i 2 find_all=1 mark_alias_r=1 do_posix_for_if=1 cmd_only=0 btin_only=0
   local -i 2 do_colour=1 do_double_dash=1 resolve_cmd_case=1 do_decorations=1
 
   # find_all         `-a | --all`
@@ -43,12 +44,20 @@ function whh () {
   # ‾‾‾‾‾‾‾‾
   #   only look through `$PATH` - don't check anything else
   #
+  # btin_only        `-b | --btin-only`
+  # ‾‾‾‾‾‾‾‾‾
+  #   only consider builtin functions - don't check anything else
+  #
+  # (cmd|btin)_only  `-A | --all-types`
+  # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+  #   disable the `--cmd-only` and `--btin-only` options
+  #
   # do_colour        `   | --colour`
   # ‾‾‾‾‾‾‾‾‾
   #   override the default colour settings
   #
-  # u_tabsize        `-t | --tabs`
-  # ‾‾‾‾‾‾‾‾‾
+  # TABSIZE          `-t | --tabs`
+  # ‾‾‾‾‾‾‾
   #   how many spaces tabs found in function bodies should be expanded to
   #
   # mark_alias_r     `-r | --alias-r`
@@ -70,8 +79,6 @@ function whh () {
   # resolve_cmd_case `-C | --resolve-case`
   # ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
   #   should (e.g.) `eChO` be resolved to `echo`, as the shell does?
-
-  local u_tabsize u_colour='auto' colour_arg='always'
 
   if [[ ! -t 1 || -z NO_COLOR ]] do_colour=0 colour_arg='never'
 
@@ -103,26 +110,28 @@ function whh () {
 
     for opt in "${(@)opts}"; {
       case "$opt" {
-        ( -a | --all             )         find_all=1 ;;
+        ( -a | --all             )         find_all=1 ;; # default `true`
         ( +a | --no-all          )         find_all=0 ;;
 
-        ( -c | --cmd-only        )         cmd_only=1 ;;
-        ( +c | --all-types       )         cmd_only=0 ;;
+        ( -c | --cmd-only        )         cmd_only=1 ;; # default `false`
+        ( -b | --btin-only       )        btin_only=1 ;; # default `false`
 
-        ( -r | --alias-r         )     mark_alias_r=1 ;;
+        ( -r | --alias-r         )     mark_alias_r=1 ;; # default `true`
         ( +r | --no-alias-r      )     mark_alias_r=0 ;;
 
-        ( -d | --double-dash     )   do_double_dash=1 ;;
+        ( -d | --double-dash     )   do_double_dash=1 ;; # default `true`
         ( +d | --no-double-dash  )   do_double_dash=0 ;;
 
-        ( -x | --decorations     )   do_decorations=1 ;;
+        ( -x | --decorations     )   do_decorations=1 ;; # default `true`
         ( +x | --no-decorations  )   do_decorations=0 ;;
 
-        ( -p | --posix-loops     )  do_posix_for_if=1 ;;
+        ( -p | --posix-loops     )  do_posix_for_if=1 ;; # default `true`
         ( +p | --short-loops     )  do_posix_for_if=0 ;;
 
-        ( -C | --resolve-case    ) resolve_cmd_case=1 ;;
+        ( -C | --resolve-case    ) resolve_cmd_case=1 ;; # default `true`
         ( +C | --no-resolve-case ) resolve_cmd_case=0 ;;
+
+        ( -A | --all-types   ) cmd_only=0 btin_only=0 ;; # default `false * 2`
 
         # ———————————————————————————————————————————————— #
 
@@ -179,10 +188,12 @@ function whh () {
     shift
   }
 
+  if (( cmd_only && btin_only )) wh::error cmd_btin
+
   # —— base colour definitions ————————————————————— #
 
   local RESET BLD NOBLD DIM NODIM UDL NOUDL \
-    GRY MGY LGY DGY LRD RED ORA YEL GRN LCY CYN BLU LBL PUR MAG LMA
+    GRY LGY DGY LRD RED ORA YEL GRN LGR LCY CYN BLU LBL PUR MAG LMA
 
   if (( do_colour )) {
     RESET=$'\e[m'
@@ -192,12 +203,12 @@ function whh () {
     UDL=$'\e[4m' NOUDL=$'\e[24m'
 
     # note: `$LGY` (103) is a blueish-purple grey, and `$GRY` is slightly blue
-    GRY=$'\e[2;97m' LGY=$'\e[38;5;103m' MGY=$'\e[38;5;244m' DGY=$'\e[38;5;240m'
+    GRY=$'\e[2;97m' LGY=$'\e[38;5;103m' DGY=$'\e[38;5;238m'
 
     RED=$'\e[31m' LRD=$'\e[91m'
     ORA=$'\e[38;5;216m'
     YEL=$'\e[93m'
-    GRN=$'\e[92m'
+    GRN=$'\e[32m' LGR=$'\e[92m'
     CYN=$'\e[36m' LCY=$'\e[96m'
     BLU=$'\e[34m' LBL=$'\e[94m'
     PUR=$'\e[38;5;170m'
@@ -206,23 +217,26 @@ function whh () {
 
   # —— colour & graphical definitions —————————————— #
 
-  local -r RESWORD_CLR="$LMA" OPTIONS_CLR="$PUR" BUILTIN_CLR="$LRD"
-  local -r COMMAND_CLR="$LBL" COMMENT_CLR="$LGY" COMHASH_CLR="$DGY"
-  local -r DIVIDER_CLR="$MGY" SEMIDIV_CLR="$DGY" HEADERS_CLR="$LRD$BLD"
+  local -r RESWORD_CLR="$LMA" OPTIONS_CLR="$PUR"
+  local -r BUILTIN_CLR="$LRD" COMMAND_CLR="$LBL"
+  local -r COMMENT_CLR="$LGY" COMHASH_CLR="$DGY" HEADERS_CLR="$LRD$BLD"
+  local -r DIVIDER_CLR="$LGY" SEMIDIV_CLR="$DGY" PRECMDS_CLR="$GRN$UDL"
 
   local -r COMMENT="$COMHASH_CLR#$COMMENT_CLR"
+  local -r BKTIC="$DIM\`$NODIM" COMMA="$DIM,$NODIM"
 
   local -r DISABLED_MSG="$RED${DIM}[$NODIM disabled $DIM]$RESET"
   local -r DISB_COMMENT="$COMHASH_CLR# $DISABLED_MSG"
 
-  local -r   LOADED_MSG="$GRN$DIM(${NODIM}""loaded$DIM)$RESET"
+  local -r   LOADED_MSG="$LGR$DIM(${NODIM}""loaded$DIM)$RESET"
   local -r UNLOADED_MSG="$YEL$DIM(${NODIM}unloaded$DIM)$RESET"
 
   local -r  SYMLINK_ARROW=" $GRY-->$RESET "
   local -r REALPATH_ARROW=" $MAG==>$RESET "
 
-  local -ri 10 TITLE_PAD=3
-  local -r DIVI_CHR='─' SEMI_CHR='─' # or ═
+  local -ri 10 TITLE_PAD=3  # `$DIVI_CHR` could also be `═`
+  local -r DIVI_CHR='─' SEMI_CHR='─' INDENT_CHR='│'
+  local -r INDENTATION="${(r:TABSIZE - 1:)}$DGY$INDENT_CHR$RESET"
 
   local -r NL=$'\n' HT=$'\t' SP=\  SQ=\' DQ=\" EQ=\=
 
@@ -238,7 +252,7 @@ function whh () {
     commands              # commands can't be disabled
   )
 
-  local -r PRECMD='(-|builtin|command|exec|nocorrect|noglob)'
+  local -r PRECMD='-|builtin|command|exec|nocorrect|noglob'
 
   local -ra COMMAND_TYPES=(
     'Bourne-Again shell script *'     "$RED"  '' 'bash script'
@@ -251,18 +265,22 @@ function whh () {
 
     'Mach-O 64-bit executable *'      "$LRD"  '' 'mach-o binary'
     'Mach-O universal binary with *'  "$PUR"  '' 'multi-arch binary'
-    '*'                               "$GRN"  '' 'binary executable'
+    '*'                               "$LGR"  '' 'binary executable'
   )
 
   # —— external command definitions ———————————————— #
 
-  local -ra COLOUR_PAGER=(
+  local -ra PAGER_CMD=(
     bat --style=plain --paging=never --language=zsh --color="$colour_arg"
   )
 
   local -ra FILE_CMD=(
     file -E --dereference --brief --preserve-date
       --exclude=compress --exclude=tar --exclude=json --exclude=cdf
+  )
+
+  local -ra RECURSE_CMD=(
+    "$ROOT_FUNCNAME" --no-all --no-decorations --colour=$colour_arg
   )
 
   # —— ————————————————————————————————————————————————————————————————— #
@@ -274,7 +292,7 @@ function whh () {
   local -i 10 divider_len semidiv_len
 
   (( $#inputs > 1
-    ? ( divider_len = COLUMNS    , semidiv_len = COLUMNS / 2 )
+    ? ( divider_len = COLUMNS / 2, semidiv_len = COLUMNS / 2 )
     : ( divider_len = COLUMNS / 2, semidiv_len = COLUMNS / 4 )
   ))
 
@@ -283,6 +301,8 @@ function whh () {
   for input in "${(@)inputs}"; wh::process_input
 
   # —— output & return ————————————————————————————————————————————————— #
+
+  if [[ -z $output ]] return 1
 
   if (( do_decorations )) {
     output+="$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
@@ -317,7 +337,7 @@ function wh::process_input () { # <- wh
       output_lines+="$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
 
     } else {
-      local -ri 10 title_adj=COLUMNS-TITLE_PAD-2
+      local -ri 10 title_adj=divider_len-TITLE_PAD-2
 
       local title="$input"  # if `$input` is too long, abbreviate its name
       if (( $#input >= title_adj )) title="${(r: title_adj - 4 ) :)input} ..."
@@ -381,6 +401,9 @@ function wh::process_input::find_types () { # <- wh::process_input <- wh
   #  - for regular arrays, we need to check that the match's index  isn't 0
   local type dir
   for type in "${(@)SEARCH_ORDER}"; {
+    ## FIXME: this is really hacky - I don't rly like it using `continue`
+    if [[ $btin_only -ne 0 && $type != *builtins ]] continue
+
     if [[ $type == 'commands' ]] {
       # for commands, we can't just check the assoc, because it doesn't work
       #  case-insensitively - e.g. if `$input = LS`, we need to match `/bin/ls`
@@ -425,16 +448,21 @@ function wh::aliases () { # <- wh::process_input <- wh
     ( *       ) quote=    ;;
   }
 
-  quote="${quote:+$DIM$GRN$quote$RESET}"
+  quote="${quote:+$DIM$LGR$quote$RESET}"
 
   # —— find exact aliases —————————————————————————— #
 
-  local simple_cmd=
+  local simple_cmd= do_only=
+  match=( )
 
   if [[ $alias_body ==
-    [[:space:]]#(${~PRECMD}[[:space:]]##|)(#b)((=|)[[:IDENT:]]##)[[:space:]]#
-      && $match[1] != $input
-  ]] simple_cmd="$match[1]"
+    [[:space:]]#(#b)(($~PRECMD)[$SP$HT]##|=|)([[:IDENT:]]##)[[:space:]]#
+      && $match[3] != $input
+  ]] {
+    simple_cmd="$match[3]"
+    if   [[ $match[2] == command || $match[1] == '=' ]] { do_only=cmd  } \
+    elif [[ $match[2] == builtin                     ]] { do_only=btin }
+  }
 
   # —— set --options ——————————————————————————————————————————————————— #
 
@@ -448,7 +476,7 @@ function wh::aliases () { # <- wh::process_input <- wh
 
   # if the alias' name starts with a hyphen
   #  then it'd have to be defined as `alias -- -name`
-  if [[ $do_double_dash -ne 0 && $input[1] == '-' ]] line+="$OPTIONS_CLR-- "
+  if [[ $do_double_dash -ne 0 && $input[1] == '-' ]] opts_str+='-- '
 
   # only add the options colour if the options string is actually defined
   line+="${opts_str:+$OPTIONS_CLR$opts_str}"
@@ -460,7 +488,7 @@ function wh::aliases () { # <- wh::process_input <- wh
 
   # pass the entire alias body straight to `bat` - it'll highlight everything
   line+="$quote$(
-    "${(@z)COLOUR_PAGER}" <<< "$alias_body"
+    "${(@z)PAGER_CMD}" <<< "$alias_body"
   )$quote"
 
   # —— non-simple command return ——————————————————————————————————————— #
@@ -473,7 +501,21 @@ function wh::aliases () { # <- wh::process_input <- wh
 
   # —— simple command recursion ———————————————————————————————————————— #
 
-  output_lines+="$line !" # maybe add the disabled message?
+  local wh_output=; wh_output="$(
+    "${(@z)RECURSE_CMD}" ${do_only:+--${do_only}-only} \
+      -- $simple_cmd 2>/dev/null
+  )" || wh_output=
+
+  local cmd_clr="$COMMAND_CLR"
+  if [[ -z $wh_output ]] cmd_clr="$LRD"
+
+  output_lines+="$line$COMMA where $cmd_clr$BKTIC$simple_cmd$BKTIC$RESET is"
+
+  if [[ -z $wh_output ]] {
+    output_lines[-1]+=' unknown'
+  } else {
+    output_lines+=( "$INDENTATION ${(@f)^wh_output}" )
+  }
 
   # ———————————————————————————————————————————————————————————————————— #
 }
@@ -563,8 +605,8 @@ function wh::functions () { # <- wh::process_input <- wh
       }
     }
 
-    # if we _still_ couldn't find anything, just use an appropriate default
-    if [[ -z $func_source ]] func_source='autoload shell function'
+    # if we _still_ couldn't find anything, assume it's a repl-defined function
+    if [[ -z $func_source ]] func_source='defined in the repl'
   }
 
   # —— set --options ——————————————————————————————————————————————————— #
@@ -596,12 +638,12 @@ function wh::functions () { # <- wh::process_input <- wh
   if (( is_disabled )) line+="  $DISB_COMMENT"
 
   # pass the (majority of the) function body to `bat` for highlighting
-  line+="$RESET$NL$( "${(@z)COLOUR_PAGER}" <<< "$body" )$NL"
+  line+="$RESET$NL$( "${(@z)PAGER_CMD}" <<< "$body" )$NL"
   line+="$RED}$RESET" # add the closing `}`
 
   # if we captured a redirect earlier, add it to the end of the function body,
   #  using `bat` to highlight any tokens
-  if [[ -n $redirect ]] line+=" $( "${(@z)COLOUR_PAGER}" <<< "$redirect" )"
+  if [[ -n $redirect ]] line+=" $( "${(@z)PAGER_CMD}" <<< "$redirect" )"
 
   # —— output & return ————————————————————————————— #
 
@@ -617,7 +659,7 @@ function wh::functions () { # <- wh::process_input <- wh
 # ── ── builtins () ── ────────────────────────────────────────────────────── #
 
 function wh::builtins () { # <- wh::process_input <- wh
-  local -r line="$BUILTIN_CLR$input$RESET : shell builtin"
+  local -r line="${PRECMDS_CLR}builtin$RESET $BUILTIN_CLR$input$RESET"
 
   # add an extra message to the end of the builtin's name to specify whether
   #  it's a loaded/unloaded builtin (zsh calls these `defined` / `undefined`)
@@ -625,7 +667,7 @@ function wh::builtins () { # <- wh::process_input <- wh
   if [[ "${${(P)type}[$input]}" == 'undefined' ]] load_msg="$UNLOADED_MSG"
 
   # add the disabled message at the end (if applicable)
-  output_lines+="$line $load_msg $disabled_msg"
+  output_lines+="$line  $COMMENT zsh builtin - $load_msg $disabled_msg"
 }
 
 # ——————————————————————————————————————————————————————————————————————————— #
@@ -791,13 +833,13 @@ function wh::error () { # <- ... <- wh
   local err=
   case "$1" {
     ( mult-cmd  ) err="multiple commands found: ${(j:,:)path_match}" ;;
-    ( type-err  ) err="unknown type \`${type/%(e|)s}\`" ;;
-    ( no-input  ) err='must provide an input'           ;;
-    ( not-found ) err="\`$input\` not found"            ;;
-    ( option    ) err="unknown option \`$opt\`"         ;;
-    ( tabsize   ) err="invalid number: \`$u_tabsize\`"  ;;
-    ( colour    ) err="unknown colour: \`$u_colour\`"   ;;
-    ( *         ) err="$*"                              ;;
+    ( type-err  ) err="unknown type $BKTIC${type/%(e|)s}$BKTIC"      ;;
+    ( no-input  ) err='must provide an input'                        ;;
+    ( not-found ) err="$BKTIC$input$BKTIC not found"                 ;;
+    ( option    ) err="unknown option $BKTIC$opt$BKTIC"              ;;
+    ( tabsize   ) err="invalid number: $BKTIC$u_tabsize$BKTIC"       ;;
+    ( colour    ) err="unknown colour: $BKTIC$u_colour$BKTIC"        ;;
+    ( *         ) err="$*"                                           ;;
   }
 
   echo -E - "$RED$ROOT_FUNCNAME$RESET: $err"
@@ -809,4 +851,4 @@ function wh::error () { # <- ... <- wh
 # ——————————————————————————————————————————————————————————————————————————— #
 
 # spell:ignoreRegexp /[gs]aliases\b/g
-# spell:ignore nodim disb mult noudl nobld
+# spell:ignore nodim disb mult noudl nobld btin bktic precmds
