@@ -270,7 +270,7 @@ function wh () {
 
   # —— external command definitions ———————————————— #
 
-  local -ra PAGER_CMD=(
+  local -ra COLOUR_PAGER_CMD=(
     bat --style=plain --paging=never --language=zsh --color="$colour_arg"
   )
 
@@ -284,7 +284,14 @@ function wh () {
   )
 
   # allow the entire private use area
+  #  will set `$LESSUTFCHARDEF`
   local -r LESS_UTF='E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p'
+  local -a PAGER_CMD=( "${(@z)PAGER}" )
+
+  # if `$PAGER` is unset, or is just `less ...`, then set `less`'s settings
+  if [[ $PAGER == (less(\ *|)|) ]] {
+    PAGER_CMD=( =less --quit-if-one-screen "${(@z)LESS}" )
+  }
 
   # —— ————————————————————————————————————————————————————————————————— #
   # —— parse & process inputs —————————————————————————————————————————— #
@@ -304,7 +311,7 @@ function wh () {
   local -i 10 input_idx=0
   for input in "${(@)inputs}"; wh::process_input
 
-  # —— output & return ————————————————————————————————————————————————— #
+  # —— clean up output ————————————————————————————————————————————————— #
 
   local output="${(F)output_lines}"
 
@@ -312,11 +319,34 @@ function wh () {
 
   if (( do_decorations )) {
     output+="$NL$DIVIDER_CLR${(pr:divider_len::$DIVI_CHR:)}$RESET"
+  } else {
+    # if there are no decorations, then there'll be an
+    output="${output%$NL}"
   }
 
-  echo -E - "${output%$NL}" | LESSUTFCHARDEF="$LESS_UTF" "${(@z)PAGER:-less}"
+  # —— output & return ————————————————————————————————————————————————— #
 
-  return 0
+  local -i 10 retcode=0
+
+  # if the output's going to overflow the screen, use a pager to display it
+  if (( ! do_decorations && $#output_lines >= LINES + 8 )) {
+    # pipe the output to an anonymous function,
+    #  then dispatch to the specific pager from within that anonymous function
+    <<< "$output" () {
+      # if the selected pager is `less`, then set `$LESSUTFCHARDEF`
+      if [[ $PAGER_CMD[1] != less ]]  { "${(@z)PAGER_CMD}" } \
+      else { LESSUTFCHARDEF="$LESS_UTF" "${(@z)PAGER_CMD}" }
+      # if there was an issue with the pager, note it down
+      retcode=$?
+    }
+
+  # if the output is shorter than the screen height, just print it directly
+  } else {
+    echo -E - "$output"
+  }
+
+  if (( retcode )) wh::error pager-err
+  return retcode
 
   # ———————————————————————————————————————————————————————————————————— #
 }
@@ -490,7 +520,7 @@ function wh::aliases () { # <- wh::process_input <- wh
 
   # pass the entire alias body straight to `bat` - it'll highlight everything
   line+="$quote$(
-    "${(@z)PAGER_CMD}" <<< "$alias_body"
+    "${(@z)COLOUR_PAGER_CMD}" <<< "$alias_body"
   )$quote"
 
   # —— non-simple command return ——————————————————————————————————————— #
@@ -640,12 +670,12 @@ function wh::functions () { # <- wh::process_input <- wh
   if (( is_disabled )) line+="  $DISB_COMMENT"
 
   # pass the (majority of the) function body to `bat` for highlighting
-  line+="$RESET$NL$( "${(@z)PAGER_CMD}" <<< "$body" )$NL"
+  line+="$RESET$NL$( "${(@z)COLOUR_PAGER_CMD}" <<< "$body" )$NL"
   line+="$RED}$RESET" # add the closing `}`
 
   # if we captured a redirect earlier, add it to the end of the function body,
   #  using `bat` to highlight any tokens
-  if [[ -n $redirect ]] line+=" $( "${(@z)PAGER_CMD}" <<< "$redirect" )"
+  if [[ -n $redirect ]] line+=" $( "${(@z)COLOUR_PAGER_CMD}" <<< "$redirect" )"
 
   # —— output & return ————————————————————————————— #
 
