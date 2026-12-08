@@ -188,7 +188,7 @@ function wh () {
     shift
   }
 
-  if (( cmd_only && btin_only )) wh::error cmd_btin
+  if (( cmd_only && btin_only )) wh::error cmd-btin
 
   # —— base colour definitions ————————————————————— #
 
@@ -864,14 +864,16 @@ function wh::commands::path () { # <- wh::commands <- wh::process_input <- wh
 function wh::error () { # <- ... <- wh
   local err=
   case "$1" {
-    ( mult-cmd  ) err="multiple commands found: ${(j:,:)path_match}" ;;
-    ( type-err  ) err="unknown type $BKTIC${(*)type/%(e|)s}$BKTIC"   ;;
-    ( no-input  ) err='must provide an input'                        ;;
-    ( not-found ) err="$BKTIC$input$BKTIC not found"                 ;;
-    ( option    ) err="unknown option $BKTIC$opt$BKTIC"              ;;
-    ( tabsize   ) err="invalid number: $BKTIC$u_tabsize$BKTIC"       ;;
-    ( colour    ) err="unknown colour: $BKTIC$u_colour$BKTIC"        ;;
-    ( *         ) err="$*"                                           ;;
+    ( mult-cmd  ) err="multiple commands found: ${(j:,:)path_match}"     ;;
+    ( type-err  ) err="unknown type $BKTIC${(*)type/%(e|)s}$BKTIC"       ;;
+    ( no-input  ) err='must provide an input'                            ;;
+    ( not-found ) err="$BKTIC$input$BKTIC not found"                     ;;
+    ( option    ) err="unknown option $BKTIC$opt$BKTIC"                  ;;
+    ( tabsize   ) err="invalid number: $BKTIC$u_tabsize$BKTIC"           ;;
+    ( colour    ) err="unknown colour: $BKTIC$u_colour$BKTIC"            ;;
+    ( cmd-btin  ) err='cannot set --cmd-only and --btin-only together'   ;;
+    ( pager-err ) err="an issue occurred with $BKTIC$PAGER_CMD[1]$BKTIC" ;;
+    ( *         ) err="$*"                                               ;;
   }
 
   echo -E - "$RED$ROOT_FUNCNAME$RESET: $err"
