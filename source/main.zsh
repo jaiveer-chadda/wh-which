@@ -158,7 +158,7 @@ function wh () {
             } else {
               u_colour=always
             }
-          }        
+          }
         } ;;
 
         # ———————————————————————————————————————————————— #
@@ -177,9 +177,9 @@ function wh () {
 
         # ———————————————————————————————————————————————— #
 
-        (  --   ) shift; break 2 ;;
-        ( [+-]* ) wh::error option; return 1 ;;
-        (   *   ) break 2 ;;
+        (   --   ) shift; break 2 ;;
+        ( [+-]?* ) wh::error option; return 1 ;;
+        (   *    ) break 2 ;;
       }
     }
 
