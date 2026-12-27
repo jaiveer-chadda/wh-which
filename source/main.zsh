@@ -437,12 +437,16 @@ function wh::process_input::find_types () { # <- wh::process_input <- wh
     if [[ $btin_only -ne 0 && $type != *builtins ]] continue
 
     if [[ $type == 'commands' ]] {
+      # the names `/`, `.`, and `..` can never be valid command names, and will
+      #  be incorrectly interpreted as filepaths, so they should be skipped
+      if [[ $input == ([/.]|..) ]] continue
+
       # for commands, we can't just check the assoc, because it doesn't work
       #  case-insensitively - e.g. if `$input = LS`, we need to match `/bin/ls`
       # therefore, we have to manually go through every path in `$path`,
       #  and check whether a path to the executable exists
       for dir in "${(@)path}"; { # stop searching after the first match
-        if [[ -e $dir/$input ]] { types+="$type"; break 1; }
+        if [[ -e $dir/$input ]] { types+="$type"; break 1 }
       }
 
     } elif ! (( cmd_only )) {
